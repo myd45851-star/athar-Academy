@@ -55,6 +55,10 @@
       <input name="pass" type="password" placeholder="كلمة مرور المشرفين (أول مرة بس)" aria-label="كلمة مرور المشرفين" hidden>
       <button class="main">دخول</button><p role="status" style="margin:0;text-align:center"></p></form>`;
     document.body.append(box);
+    const eye = document.createElement('label');
+    eye.innerHTML = '<input type="checkbox" style="width:auto"> إظهار كلمة المرور';
+    box.querySelector('[name=pass]').after(eye);
+    eye.firstChild.onchange = e => box.querySelector('[name=pass]').type = e.target.checked ? 'text' : 'password';
     const f = box.querySelector('form'), msg = f.querySelector('[role=status]'), btn = f.querySelector('button');
     const cfg = window.FIREBASE_CONFIG;
     if (!window.firebase) { msg.textContent = 'مفيش اتصال بالإنترنت. افتح الصفحة تاني.'; return; }
@@ -69,14 +73,23 @@
 
     let user = null;
     btn.disabled = true;
-    auth.onAuthStateChanged(u => { user = u; btn.disabled = false; f.pass.hidden = !!u; f.pass.required = !u; });
+    auth.onAuthStateChanged(u => { user = u; btn.disabled = false; f.pass.hidden = !!u; f.pass.required = !u; eye.hidden = !!u; });
 
     f.onsubmit = async e => {
       e.preventDefault(); const who = NAMES.find(n => norm(n) === norm(f.who.value));
       if (!who) { msg.textContent = 'الاسم ده مش من المشرفين.'; return; }
       btn.disabled = true; msg.textContent = 'جاري الدخول…';
-      try { if (!user) await auth.signInWithEmailAndPassword(cfg.supervisorsEmail, f.pass.value); }
-      catch (e) { msg.textContent = 'كلمة المرور غلط.'; btn.disabled = false; return; }
+      try { if (!user) await auth.signInWithEmailAndPassword(cfg.supervisorsEmail, f.pass.value.trim()); }
+      catch (err) {
+        const why = {
+          'auth/invalid-credential': 'كلمة المرور أو الإيميل مش مطابقين للمستخدم اللي في Firebase.',
+          'auth/invalid-login-credentials': 'كلمة المرور أو الإيميل مش مطابقين للمستخدم اللي في Firebase.',
+          'auth/wrong-password': 'كلمة المرور غلط.',
+          'auth/operation-not-allowed': 'طريقة Email/Password مش متفعّلة في Firebase.',
+          'auth/too-many-requests': 'محاولات كتير غلط. استنى شوية وجرّب تاني.',
+          'auth/network-request-failed': 'مفيش اتصال بالنت.'
+        }[err.code] || 'مشكلة في الدخول.';
+        msg.textContent = why + ' (' + (err.code || err.message) + ')'; btn.disabled = false; return; }
       try { await db.collection('kids').limit(1).get(); }
       catch (e) { msg.textContent = 'مقدرتش أفتح البيانات. اتأكد من النت ومن قواعد Firebase.'; btn.disabled = false; return; }
       try { localStorage.setItem('names', JSON.stringify([who, ...names.filter(n => n !== who)].slice(0, 10))); } catch (e) {}
