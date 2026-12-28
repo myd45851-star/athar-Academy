@@ -149,7 +149,7 @@ main section,.stats div,#list .kid{border-radius:18px}.stats div{background:var(
 @keyframes rise{from{height:0}}@keyframes shine{from{transform:translateX(-120%)}to{transform:translateX(120%)}}@keyframes float{50%{transform:translateY(-6px)}}
 .shot{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.thumb{max-width:100%;max-height:220px;border-radius:14px;border:2px solid var(--line)}.reading{animation:float 1s infinite}.edit input{width:100%;margin:3px 0}
 @media(prefers-reduced-motion:reduce){.pod i,.pod .p1 i::after,.crown,.line,.reading{animation:none}.line{stroke-dashoffset:0}}
-</style>
+.heart:not(.zoom){overflow:hidden}.heart svg{animation:beat 1.8s ease-in-out infinite;transform-origin:center}@keyframes beat{0%,30%,100%{transform:scale(.97)}12%{transform:scale(.99)}22%{transform:scale(.975)}}.sched{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.sched button{border:2px solid transparent;border-radius:14px;padding:8px 4px;line-height:1.5;background:#e3f0e7;color:#0f4a36}.sched button.thu{background:#f6e7c4;color:#6b4a0b}.sched button.now{border-color:#a8432f;box-shadow:0 0 0 3px #a8432f33;font-weight:700}.sched button.later{opacity:.75}.sched button[aria-pressed=true]{border-color:#0f4a36;opacity:1}.sched span,.sched b,.sched small{display:block}.sched b{font-size:22px}.fix{border:1px solid var(--line);border-radius:12px;padding:8px;margin:6px 0}.fix .g{display:flex;flex-wrap:wrap;gap:6px}.fix select{flex:1;min-width:130px}.fix .del{color:#a8432f;border:1px solid #a8432f}</style>
 </head>
 <body>
 <main>
@@ -671,6 +671,35 @@ const lastBy=k=>{const r=k.recs||{},d=Object.keys(r).sort().reverse().find(d=>r[
 const report0=report;report=()=>{const b=lastBy(kids[cur]);return report0()+(b?'\n'+b:'')};
 const list9=list;list=()=>{list9();const L=Object.values(kids);$('list').querySelectorAll('.kid').forEach(c=>{const k=L.find(k=>k.sec===sec&&c.textContent.includes(k.name));const t=k&&lastBy(k);if(t)c.append(el('small',t))})};
 const sum9=summary;summary=()=>{sum9();const t=lastBy(kids[cur]);if(t)dash.prepend(el('p',t))};
+list();
+
+function schedule(){const box=el('section',''),head=el('h2','مواعيد الحصص'),note=el('p',''),grid=el('div','','sched'),out=el('div','');out.setAttribute('role','status');box.append(head,note,grid,out);let pick=null;
+  box.draw=()=>{const now_=new Date(),t=iso(now_),all=[];for(let i=-21;i<=21;i++){const d=new Date(now_.getFullYear(),now_.getMonth(),now_.getDate()+i,12);if(d.getDay()===1||d.getDay()===4)all.push(d)}
+    const past=all.filter(d=>iso(d)<t).slice(-2),next=all.filter(d=>iso(d)>=t).slice(0,4),first=next[0],isNow=iso(first)===t,name=d=>d.getDay()===1?'الاثنين':'الخميس';
+    note.textContent=isNow?'النهارده '+name(first)+': يوم حصة':'النهارده مفيش حصة. الجاية يوم '+long(iso(first));
+    const show_=d=>{const day=iso(d),got=Object.values(kids).filter(k=>(k.recs||{})[day]);out.replaceChildren(el('h3',long(day)),...(got.length?got.map(k=>{const r=k.recs[day];return el('p',k.name+': '+(r.att||'')+(r.hifz?' | حفظ: '+r.hifz:'')+(r.rev?' | مراجعة: '+r.rev:'')+(r.by?' | مع '+r.by:''))}):[el('p',day>t?'لسه الحصة دي مجاتش.':'مفيش تسجيل في اليوم ده.')]))};
+    grid.replaceChildren(...[...past,...next].map(d=>{const day=iso(d),n=Object.values(kids).filter(k=>{const r=(k.recs||{})[day];return r&&(r.hifz||r.rev)}).length;
+      const b=btn('',()=>{pick=day;box.draw()},(d.getDay()===4?'thu ':'')+(day===t?'now':day>t?'later':''));
+      b.append(el('span',name(d)),el('b',d.getDate()+'/'+(d.getMonth()+1)),el('small',day===t?'النهارده':day<t?'سمّع '+n:'جاية'));b.setAttribute('aria-pressed',pick===day);return b}));
+    const chosen=[...past,...next].find(d=>iso(d)===pick);if(chosen)show_(chosen);else out.replaceChildren()};return box}
+const sch1=schedule(),sch2=schedule();hs.prepend(sch1);asec.before(sch2);pages.admin.push(sch2);sch2.style.display=page==='admin'?'':'none';
+const listD=list;list=()=>{listD();sch1.draw();sch2.draw()};list();
+
+function fixRow(id,day,f,i,onDone){const k=kids[id],r=(k.recs||{})[day]||{},text=items(r[f]||'')[i],w=el('div','','fix'),g=el('div','','g');if(!text)return w;
+  const sk=f==='rev'?'sg2':'sg1',gk=f==='rev'?'g2':'g1',grade=(r[sk]||[])[i]||r[gk]||'';
+  const take=()=>{const c=JSON.parse(JSON.stringify(kids[id])),x=c.recs[day],list=items(x[f]),gr=x[sk]||list.map(()=>x[gk]||'');list.splice(i,1);gr.splice(i,1);x[f]=list.join('، ');x[sk]=gr;x[gk]=list.length?avgOf(gr):'';
+    if(!x.hifz&&!x.rev)delete c.recs[day];return c};
+  let sure=false,busy=false;const del=btn('امسح التسميع',async()=>{if(!sure){sure=true;del.textContent='دوس تاني للمسح';return}if(busy)return;busy=true;if(await save(id,take())){say('اتمسح');onDone('اتمسح تسميع '+k.name)}else{busy=false;say('ما اتمسحش، حاول تاني.')}},'del');
+  const to=document.createElement('select');to.setAttribute('aria-label','انقل للطالب');to.add(new Option('الاسم غلط؟ انقله لـ…',''));Object.entries(kids).filter(([o])=>o!==id).sort((a,b)=>a[1].name.localeCompare(b[1].name,'ar')).forEach(([o,x])=>to.add(new Option(x.name,o)));
+  const move=btn('انقل',async()=>{if(!to.value||busy)return say('اختار الطالب الصح الأول.');busy=true;const n=JSON.parse(JSON.stringify(kids[to.value])),x={att:'حاضر',...(n.recs||{})[day]},list=items(x[f]||''),gr=x[sk]||list.map(()=>x[gk]||'');list.push(text);gr.push(grade);x[f]=list.join('، ');x[sk]=gr;x[gk]=avgOf(gr);n.recs={...n.recs,[day]:x};
+    if(await save(to.value,n)&&await save(id,take())){say('اتنقل');onDone('اتنقل لـ'+n.name)}else{busy=false;say('ما اتنقلش، راجع الملفين.')}});
+  g.append(del,to,move);w.append(el('b',(f==='rev'?'مراجعة: ':'حفظ: ')+text),g);return w}
+const sumF=summary;summary=()=>{sumF();const id=cur,r=kids[id].recs||{},days_=Object.keys(r).filter(d=>r[d].hifz||r[d].rev).sort().reverse().slice(0,3);if(!days_.length)return;
+  const c=el('section','');c.append(el('h2','آخر التسميعات (مسح أو تصحيح)'));days_.forEach(d=>{c.append(el('p',long(d)));['hifz','rev'].forEach(f=>items(r[d][f]||'').forEach((t,i)=>c.append(fixRow(id,d,f,i,()=>{open(id)}))))});dash.append(c)};
+const after0=after;after=(id,f,seg)=>{const w=after0(id,f,seg),day=iso(new Date()),n=items(kids[id].recs[day][f]).length-1,row=fixRow(id,day,f,n,m=>{row.replaceChildren(el('p',m));$('lesson').close()});w.prepend(row);return w};
+[sch1,sch2].forEach(box=>{const due=el('div',''),draw0=box.draw;box.append(due);box.draw=()=>{draw0();const now_=new Date(),t=iso(now_),today_=now_.getDay()===1||now_.getDay()===4;
+  const rows=Object.entries(kids).map(([id,k])=>{const d=Object.keys(k.recs||{}).filter(d=>d<t&&k.recs[d].next).sort().pop();return d?[id,k,k.recs[d].next]:null}).filter(Boolean);
+  due.replaceChildren(el('h3',today_?'النهارده حصة تسميع، المطلوب:':'المطلوب في الحصة الجاية:'),...(rows.length?rows.map(([id,k,next])=>{const p=el('p',k.name+': '+next+' ');p.append(btn('سمّع',()=>{sec=k.sec;open(id);startLesson()}));return p}):[el('p','لسه متحددش مطلوب لأي طالب.')]))}});
 list();
 </script>
 </body>
