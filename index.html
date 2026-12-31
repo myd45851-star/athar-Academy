@@ -149,7 +149,7 @@ main section,.stats div,#list .kid{border-radius:18px}.stats div{background:var(
 @keyframes rise{from{height:0}}@keyframes shine{from{transform:translateX(-120%)}to{transform:translateX(120%)}}@keyframes float{50%{transform:translateY(-6px)}}
 .shot{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.thumb{max-width:100%;max-height:220px;border-radius:14px;border:2px solid var(--line)}.reading{animation:float 1s infinite}.edit input{width:100%;margin:3px 0}
 @media(prefers-reduced-motion:reduce){.pod i,.pod .p1 i::after,.crown,.line,.reading{animation:none}.line{stroke-dashoffset:0}}
-.heart:not(.zoom){overflow:hidden}.heart svg{animation:beat 1.8s ease-in-out infinite;transform-origin:center}@keyframes beat{0%,30%,100%{transform:scale(.97)}12%{transform:scale(.99)}22%{transform:scale(.975)}}.sched{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.sched button{border:2px solid transparent;border-radius:14px;padding:8px 4px;line-height:1.5;background:#e3f0e7;color:#0f4a36}.sched button.thu{background:#f6e7c4;color:#6b4a0b}.sched button.now{border-color:#a8432f;box-shadow:0 0 0 3px #a8432f33;font-weight:700}.sched button.later{opacity:.75}.sched button[aria-pressed=true]{border-color:#0f4a36;opacity:1}.sched span,.sched b,.sched small{display:block}.sched b{font-size:22px}.fix{border:1px solid var(--line);border-radius:12px;padding:8px;margin:6px 0}.fix .g{display:flex;flex-wrap:wrap;gap:6px}.fix select{flex:1;min-width:130px}.fix .del{color:#a8432f;border:1px solid #a8432f}</style>
+.heart:not(.zoom){overflow:hidden}.heart svg{animation:beat 1.8s ease-in-out infinite;transform-origin:center}@keyframes beat{0%,30%,100%{transform:scale(.97)}12%{transform:scale(.99)}22%{transform:scale(.975)}}.sched{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.sched button{border:2px solid transparent;border-radius:14px;padding:8px 4px;line-height:1.5;background:#e3f0e7;color:#0f4a36}.sched button.thu{background:#f6e7c4;color:#6b4a0b}.sched button.now{border-color:#a8432f;box-shadow:0 0 0 3px #a8432f33;font-weight:700}.sched button.later{opacity:.75}.sched button[aria-pressed=true]{border-color:#0f4a36;opacity:1}.sched span,.sched b,.sched small{display:block}.sched b{font-size:22px}.fix{border:1px solid var(--line);border-radius:12px;padding:8px;margin:6px 0}.fix .g{display:flex;flex-wrap:wrap;gap:6px}.fix select{flex:1;min-width:130px}.fix .del{color:#a8432f;border:1px solid #a8432f}.smart{border:2px dashed var(--line);border-radius:14px;padding:8px;margin:8px 0;background:var(--bg)}.smart b{display:block;margin:4px 0}.smart button{margin:3px;font-size:14px}.smart button[aria-pressed=true]{background:#0f4a36;color:#fff}.smart input{width:100%}</style>
 </head>
 <body>
 <main>
@@ -701,6 +701,42 @@ const after0=after;after=(id,f,seg)=>{const w=after0(id,f,seg),day=iso(new Date(
   const rows=Object.entries(kids).map(([id,k])=>{const d=Object.keys(k.recs||{}).filter(d=>d<t&&k.recs[d].next).sort().pop();return d?[id,k,k.recs[d].next]:null}).filter(Boolean);
   due.replaceChildren(el('h3',today_?'النهارده حصة تسميع، المطلوب:':'المطلوب في الحصة الجاية:'),...(rows.length?rows.map(([id,k,next])=>{const p=el('p',k.name+': '+next+' ');p.append(btn('سمّع',()=>{sec=k.sec;open(id);startLesson()}));return p}):[el('p','لسه متحددش مطلوب لأي طالب.')]))}});
 list();
+
+const snm=i=>SU[i],plain=t=>t.replace(/^سورة /,'').replace(/[أإآ]/g,'ا').replace(/ة$/,'ه').trim();
+const chars=(s,a,b)=>Q[s].slice(a-1,b).join('').length;
+function chunk(s,a,budget){let b=a,n=Q[s][a-1].length;while(b<AY[s]&&n<budget){b++;n+=Q[s][b-1].length}if(b<AY[s]&&chars(s,b+1,AY[s])<budget*.35)b=AY[s];return[s,a,b]}
+const partText=([s,a,b])=>snm(s)+' من '+a+' إلى '+b;
+function lastPart(k){const r=k.recs||{},d=Object.keys(r).filter(d=>r[d].hifz).sort().pop();if(!d)return null;const list=items(r[d].hifz),m=list.at(-1).match(/^(.*?)(?: من (\d+) إلى (\d+))?$/),s=m?SU.indexOf(m[1]):-1;if(s<0)return null;
+  return{s,a:+(m[2]||1),b:+(m[3]||AY[s]),g:Number((r[d].sg1||[])[list.length-1]||r[d].g1||0)}}
+function hifzPlans(k){const l=lastPart(k);let s,a,base,g=0,head;
+  if(l){g=l.g;base=Math.min(1200,Math.max(150,chars(l.s,l.a,l.b)));head='آخر حفظ: '+partText([l.s,l.a,l.b]);if(l.b<AY[l.s]){s=l.s;a=l.b+1}else{s=Math.max(0,l.s-1);a=1}}
+  else{s=k.prev!=null?Math.max(0,k.prev-1):113;a=1;base=300;head='مفيش حفظ جديد متسجل لسه'}
+  const f=!g?1:g>=10?1.25:g>=9?1.1:g>=8?1:.7,out=[],seen=new Set();
+  if(l&&g&&g<=6)out.push(['إعادة نفس المقدار',[l.s,l.a,l.b]]);
+  for(const[n,x]of[['خفيف',.6],['مناسب لمستواه',1],['زيادة',1.6]]){const p=chunk(s,a,base*f*x),key=p.join();if(!seen.has(key)){seen.add(key);out.push([n,p])}}
+  return{head,out}}
+function revPlans(k){const set=covered(k),r=k.recs||{},seen={};Object.keys(r).sort().forEach(d=>['hifz','rev'].forEach(f=>items(r[d][f]||'').forEach(t=>{const i=SU.indexOf(t.match(/^(.*?)(?: من |$)/)[1]);if(i>=0)seen[i]=d})));
+  const done=[];for(let i=113;i>0;i--){let all=true;for(let v=OFF[i];v<OFF[i+1];v++)if(!set.has(v)){all=false;break}if(all)done.push(i)}
+  done.sort((x,y)=>(seen[x]||'').localeCompare(seen[y]||'')||y-x);const groups=[];let g=[],n=0;
+  for(const i of done){g.push(i);n+=chars(i,1,AY[i]);if(n>=900||g.length===3){groups.push(g);g=[];n=0}if(groups.length===3)break}if(g.length&&groups.length<3)groups.push(g);
+  return groups.map(x=>({ids:x,text:x.map(snm).join('، '),when:seen[x[0]]?'آخر مرة '+long(seen[x[0]]):'لسه متراجعتش'}))}
+function smartBox(k,onHifz,onRev){const box=el('div','','smart'),h=hifzPlans(k),rv=revPlans(k),press=b=>{b.parentNode.querySelectorAll('button[data-g="'+b.dataset.g+'"]').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+  const add=(g,text,fn)=>{const b=btn(text,()=>{press(b);fn()});b.dataset.g=g;box.append(b)};
+  box.append(el('b','اقتراح الحفظ الجديد'),el('p',h.head));h.out.forEach(([n,p])=>add('h',n+': '+partText(p).replace('سورة ','')+' ('+(p[2]-p[1]+1)+' آيات)',()=>onHifz(p)));
+  box.append(el('b','اقتراح المراجعة'));if(!rv.length)box.append(el('p','لسه مفيش سور كاملة محفوظة.'));rv.forEach(x=>add('r',x.text.replace(/سورة /g,'')+' ('+x.when+')',()=>onRev(x)));return box}
+function finder(onPick){const i=document.createElement('input'),dl=document.createElement('datalist');dl.id='sn'+Math.random().toString(36).slice(2);SU.forEach(n=>dl.append(new Option(n.replace('سورة ',''))));i.setAttribute('list',dl.id);i.placeholder='🔍 اكتب اسم السورة';i.setAttribute('aria-label','ابحث عن سورة');
+  i.oninput=()=>{const n=SU.findIndex(x=>plain(x)===plain(i.value));if(n>=0){onPick(n);i.blur()}};const w=el('div','','smart');w.append(i,dl);return w}
+function fill(root,[s,a,b]){const sel=root.querySelector('select'),[f,t]=root.querySelectorAll('input[type=number]');sel.value=s;sel.onchange();f.value=a;t.value=b;t.onchange&&t.onchange()}
+const sumS=summary;summary=()=>{sumS();const c=dash.firstElementChild,go_=c&&c.querySelector('.go');if(!go_)return;const sel=c.querySelector('select'),mode=n=>[...c.querySelectorAll('.three button')].find(q=>q.textContent===n).click();
+  sel.before(finder(n=>{sel.value=n;sel.onchange()}));go_.after(smartBox(kids[cur],p=>{mode('حفظ جديد');fill(c,p)},x=>{mode('مراجعة');fill(c,[x.ids[0],1,AY[x.ids[0]]])}))};
+const beginS=startLesson;startLesson=()=>{beginS();const box=$('lesson'),tg=t=>[...box.querySelectorAll('button')].find(q=>q.textContent===t).click(),sel=box.querySelector('select');
+  const sm=smartBox(kids[cur],p=>{tg('تسميع الحفظ الجديد');fill(box,p)},x=>{tg('تسميع المراجعة');fill(box,[x.ids[0],1,AY[x.ids[0]]])}),d=document.createElement('details'),sm_=el('summary','💡 اقتراحات الحفظ والمراجعة');d.append(sm_,sm);
+  sel.before(finder(n=>{sel.value=n;sel.onchange()}),d)};
+$('start').onclick=startLesson;
+const afterS=after;after=(id,f,seg)=>{const w=afterS(id,f,seg);[...w.querySelectorAll('h3,button')].forEach(e=>{if(e.textContent==='اقتراح المطلوب الجاي'||/^(✓ )?(اعتمد:|اتحدد:)/.test(e.textContent))e.remove()});
+  let h='',r='';const note=el('p','اختار المطلوب للحصة الجاية، وبيتسجل على طول.');note.setAttribute('role','status');
+  const keep=async()=>{const d=JSON.parse(JSON.stringify(kids[id])),day=iso(new Date()),next=[h,r&&'مراجعة '+r].filter(Boolean).join('، ');d.recs[day]={att:'حاضر',...d.recs[day],next};note.textContent=await save(id,d)?'✓ المطلوب الجاي: '+next:'ما اتحفظش، حاول تاني.'};
+  w.append(smartBox(kids[id],p=>{h=partText(p);keep()},x=>{r=x.text;keep()}),note);return w};
 </script>
 </body>
 </html>
