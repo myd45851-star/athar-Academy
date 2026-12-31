@@ -737,6 +737,17 @@ const afterS=after;after=(id,f,seg)=>{const w=afterS(id,f,seg);[...w.querySelect
   let h='',r='';const note=el('p','اختار المطلوب للحصة الجاية، وبيتسجل على طول.');note.setAttribute('role','status');
   const keep=async()=>{const d=JSON.parse(JSON.stringify(kids[id])),day=iso(new Date()),next=[h,r&&'مراجعة '+r].filter(Boolean).join('، ');d.recs[day]={att:'حاضر',...d.recs[day],next};note.textContent=await save(id,d)?'✓ المطلوب الجاي: '+next:'ما اتحفظش، حاول تاني.'};
   w.append(smartBox(kids[id],p=>{h=partText(p);keep()},x=>{r=x.text;keep()}),note);return w};
+
+const nextBox=el('div','');$('saveRec').after(nextBox);
+const saveRec0=$('saveRec').onclick;
+$('saveRec').onclick=async e=>{const id=cur,day=$('date').value;await saveRec0.call($('saveRec'),e);const r=((kids[id]||{}).recs||{})[day];if(!r||!(r.hifz||r.rev))return nextBox.replaceChildren();
+  let h='',v='';const note=el('p','اختار المطلوب للحصة الجاية.');note.setAttribute('role','status');
+  const keep=async()=>{const d=JSON.parse(JSON.stringify(kids[id])),next=[h,v&&'مراجعة '+v].filter(Boolean).join('، ');d.recs[day]={...d.recs[day],next};if(await save(id,d)){fillRec();note.textContent='✓ المطلوب الجاي: '+next}else note.textContent='ما اتحفظش، حاول تاني.'};
+  nextBox.replaceChildren(smartBox(kids[id],p=>{h=partText(p);keep()},x=>{v=x.text;keep()}),note);nextBox.scrollIntoView({block:'nearest'})};
+const openN=open;open=id=>{nextBox.replaceChildren();openN(id)};
+
+// بعد قفل شاشة التسميع، حدّث خانات الحصة علشان متكتبش فوق التسميع
+$('lesson').addEventListener('close',()=>{if(cur)fillRec()});
 </script>
 </body>
 </html>
